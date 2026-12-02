@@ -11,6 +11,9 @@ require base_path('app/Modules/Order/routes.php');
 require base_path('app/Modules/File/routes.php');
 require base_path('app/Modules/Design/routes.php');
 require base_path('app/Modules/Production/routes.php');
+require base_path('app/Modules/Payment/routes.php');
+require base_path('app/Modules/Tracking/routes.php');
+require base_path('app/Modules/Invoice/routes.php');
 
 Route::get('/health', fn () => response()->json([
     'status' => 'ok',
