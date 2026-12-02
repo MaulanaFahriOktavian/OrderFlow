@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\NumberGenerator\Services;
+
+use App\Core\NumberGenerator\Contracts\NumberGeneratorInterface;
+use App\Core\Tenant\Contracts\TenantContextInterface;
+use Illuminate\Support\Facades\DB;
+
+class PaymentNumberGenerator implements NumberGeneratorInterface
+{
+    public function __construct(
+        private readonly TenantContextInterface $tenantContext
+    ) {}
+
+    public function generate(): string
+    {
+        $tenantId = $this->tenantContext->getWorkspaceId();
+        $now = now();
+        $year = (int) $now->format('Y');
+        $month = (int) $now->format('m');
+        $prefix = config('orderflow.number.payment_prefix', 'PAY');
+        $padding = config('orderflow.number.padding', 4);
+
+        $sequence = DB::transaction(function () use ($tenantId, $year, $month, $prefix) {
+            $existing = DB::table('payment_number_sequences')
+                ->where('tenant_id', $tenantId)
+                ->where('year', $year)
+                ->where('month', $month)
+                ->where('prefix', $prefix)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                $newNumber = $existing->last_number + 1;
+                DB::table('payment_number_sequences')
+                    ->where('id', $existing->id)
+                    ->update([
+                        'last_number' => $newNumber,
+                        'updated_at' => now(),
+                    ]);
+                return $newNumber;
+            }
+
+            $id = (string) \Illuminate\Support\Str::uuid();
+            DB::table('payment_number_sequences')->insert([
+                'id' => $id,
+                'tenant_id' => $tenantId,
+                'prefix' => $prefix,
+                'year' => $year,
+                'month' => $month,
+                'last_number' => 1,
+                'updated_at' => now(),
+            ]);
+
+            return 1;
+        });
+
+        return sprintf(
+            '%s-%s%02d-%s',
+            $prefix,
+            $year,
+            $month,
+            str_pad((string) $sequence, $padding, '0', STR_PAD_LEFT)
+        );
+    }
+}
