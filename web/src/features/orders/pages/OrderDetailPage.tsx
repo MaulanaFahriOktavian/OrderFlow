@@ -10,7 +10,7 @@ import {
   AlertCircle,
   Clock,
   CheckCircle2,
-  Edit2,
+  CreditCard,
 } from 'lucide-react';
 import { orderApi } from '../api/orderApi';
 import { productionApi } from '@features/production/api/productionApi';
@@ -18,6 +18,9 @@ import { Button } from '@shared/components/ui/Button';
 import { Modal } from '@shared/components/ui/Modal';
 import { Select } from '@shared/components/ui/Select';
 import { DesignList } from '@features/designs/components/DesignList';
+import { PaymentList } from '@features/payments/components/PaymentList';
+import { TrackingLink } from '../components/TrackingLink';
+import { InvoiceButton } from '../components/InvoiceButton';
 import {
   Badge,
   getOrderStatusVariant,
@@ -56,17 +59,13 @@ export function OrderDetailPage() {
       orderApi.changeStatus(id!, status, reason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['order', id] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
-      queryClient.invalidateQueries({ queryKey: ['customers'] });
-      queryClient.invalidateQueries({ queryKey: ['production-queue'] });
       setStatusModalOpen(false);
       setNewStatus('');
       setCancelReason('');
       toast.success('Status order berhasil diubah');
     },
     onError: (error: any) => {
-      const message = error.response?.data?.message ?? error.response?.data?.error?.message ?? 'Gagal mengubah status';
+      const message = error.response?.data?.error?.message ?? 'Gagal mengubah status';
       toast.error('Gagal', message);
     },
   });
@@ -95,10 +94,25 @@ export function OrderDetailPage() {
     return transitions[order.status]?.includes(opt.value);
   });
 
-  const isMutable = order.status !== 'completed' && order.status !== 'cancelled';
+  const paymentStatusVariant =
+    order.payment_status === 'paid'
+      ? 'success'
+      : order.payment_status === 'partially_paid'
+      ? 'warning'
+      : 'danger';
+
+  const paymentStatusLabel =
+    order.payment_status === 'paid'
+      ? 'Lunas'
+      : order.payment_status === 'partially_paid'
+      ? 'Sebagian'
+      : order.payment_status === 'refunded'
+      ? 'Refund'
+      : 'Belum Bayar';
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-4">
           <button
@@ -116,6 +130,7 @@ export function OrderDetailPage() {
               <Badge variant={getPriorityVariant(order.priority)}>
                 {getPriorityLabel(order.priority)}
               </Badge>
+              <Badge variant={paymentStatusVariant}>{paymentStatusLabel}</Badge>
               {order.is_overdue && (
                 <Badge variant="danger">
                   <AlertCircle className="w-3 h-3" />
@@ -130,19 +145,18 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        {isMutable && (
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={() => navigate(`/orders/${order.id}/edit`)}>
-              <Edit2 className="w-4 h-4" />
-              Edit
-            </Button>
+        <div className="flex items-center gap-2">
+          <InvoiceButton orderId={order.id} />
+          {order.status !== 'completed' && order.status !== 'cancelled' && (
             <Button onClick={() => setStatusModalOpen(true)}>Ubah Status</Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
+          {/* Customer */}
           <div className="bg-white rounded-lg border border-slate-200 p-5">
             <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
               <User className="w-4 h-4" />
@@ -159,6 +173,7 @@ export function OrderDetailPage() {
             </div>
           </div>
 
+          {/* Items */}
           <div className="bg-white rounded-lg border border-slate-200 p-5">
             <h2 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
               <Package className="w-4 h-4" />
@@ -176,9 +191,6 @@ export function OrderDetailPage() {
                     <div className="text-xs text-slate-500 mt-0.5">
                       {item.quantity} {item.unit} × {formatCurrency(item.unit_price)}
                     </div>
-                    {item.notes && (
-                      <div className="text-xs text-slate-500 mt-1 italic">"{item.notes}"</div>
-                    )}
                   </div>
                   <div className="text-sm font-medium text-slate-900">
                     {formatCurrency(item.subtotal)}
@@ -207,10 +219,22 @@ export function OrderDetailPage() {
             </div>
           </div>
 
+          {/* Design */}
           <div className="bg-white rounded-lg border border-slate-200 p-5">
             <DesignList orderId={order.id} />
           </div>
 
+          {/* Payment */}
+          <div className="bg-white rounded-lg border border-slate-200 p-5">
+            <PaymentList orderId={order.id} />
+          </div>
+
+          {/* Tracking Link */}
+          <div className="bg-white rounded-lg border border-slate-200 p-5">
+            <TrackingLink orderId={order.id} />
+          </div>
+
+          {/* Notes */}
           {(order.notes || order.customer_notes) && (
             <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
               {order.notes && (
@@ -235,7 +259,9 @@ export function OrderDetailPage() {
           )}
         </div>
 
+        {/* Sidebar */}
         <div className="space-y-6">
+          {/* Details */}
           <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
             <h2 className="font-semibold text-slate-900">Detail</h2>
 
@@ -274,17 +300,14 @@ export function OrderDetailPage() {
                 </div>
               </div>
             )}
-
-            {order.cancelled_reason && (
-              <div className="pt-2 border-t border-slate-200 text-sm">
-                <div className="text-xs text-red-600 font-medium">Alasan Pembatalan</div>
-                <div className="text-slate-700 mt-0.5">{order.cancelled_reason}</div>
-              </div>
-            )}
           </div>
 
+          {/* Payment Summary */}
           <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-            <h2 className="font-semibold text-slate-900">Pembayaran</h2>
+            <h2 className="font-semibold text-slate-900 flex items-center gap-2">
+              <CreditCard className="w-4 h-4" />
+              Ringkasan Pembayaran
+            </h2>
 
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
@@ -304,17 +327,14 @@ export function OrderDetailPage() {
                 </span>
               </div>
             </div>
-
-            <div className="text-xs text-slate-500 pt-2">
-              Modul pembayaran akan tersedia di Sprint berikutnya
-            </div>
           </div>
 
+          {/* Production Logs */}
           {productionLogs && productionLogs.length > 0 && (
             <div className="bg-white rounded-lg border border-slate-200 p-5">
               <h2 className="font-semibold text-slate-900 mb-3">Riwayat Produksi</h2>
               <div className="space-y-3">
-                {productionLogs.map((log) => (
+                {productionLogs.map((log: any) => (
                   <div key={log.id} className="flex gap-3 text-sm">
                     <div className="flex-shrink-0">
                       {log.to_status === 'in_production' ? (
@@ -346,6 +366,7 @@ export function OrderDetailPage() {
         </div>
       </div>
 
+      {/* Change Status Modal */}
       <Modal
         isOpen={statusModalOpen}
         onClose={() => {
@@ -375,7 +396,7 @@ export function OrderDetailPage() {
                   reason: newStatus === 'cancelled' ? cancelReason : undefined,
                 })
               }
-              disabled={!newStatus || (newStatus === 'cancelled' && !cancelReason.trim()) || changeStatusMutation.isPending}
+              disabled={!newStatus || changeStatusMutation.isPending}
             >
               {changeStatusMutation.isPending ? 'Menyimpan...' : 'Simpan'}
             </Button>
