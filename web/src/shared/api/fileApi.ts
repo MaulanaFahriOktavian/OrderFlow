@@ -5,7 +5,7 @@ export const fileApi = {
     url: string,
     file: File,
     fieldName: string = 'file',
-    additionalData?: Record<string, unknown>,
+    additionalData?: Record<string, any>,
     onProgress?: (percent: number) => void
   ) => {
     const formData = new FormData();
@@ -13,7 +13,7 @@ export const fileApi = {
 
     if (additionalData) {
       Object.entries(additionalData).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') {
+        if (value !== undefined && value !== null) {
           formData.append(key, String(value));
         }
       });
@@ -32,23 +32,5 @@ export const fileApi = {
     });
 
     return response.data;
-  },
-
-  fetchBlobUrl: async (fileId: string): Promise<string> => {
-    const response = await api.get(`/files/${fileId}/download`, {
-      responseType: 'blob',
-    });
-    return URL.createObjectURL(response.data);
-  },
-
-  download: async (fileId: string, fileName: string): Promise<void> => {
-    const url = await fileApi.fetchBlobUrl(fileId);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 };

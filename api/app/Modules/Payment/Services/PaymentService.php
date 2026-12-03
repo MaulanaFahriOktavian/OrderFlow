@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Payment\Services;
 
+use App\Core\Tenant\Contracts\TenantContextInterface;
 use App\Modules\Order\Models\Order;
 use App\Modules\Payment\Models\Payment;
 use Illuminate\Support\Facades\DB;
 
 class PaymentService
 {
+    public function __construct(
+        private readonly TenantContextInterface $tenantContext
+    ) {}
+
     /**
      * Catat pembayaran baru dan update order.
      */
@@ -18,23 +23,14 @@ class PaymentService
         return DB::transaction(function () use ($data, $recordedBy) {
             $order = Order::findOrFail($data['order_id']);
 
+            // FIX: Set tenant context dari order jika belum ada
+            if (!$this->tenantContext->hasWorkspace()) {
+                $this->tenantContext->setWorkspace($order->workspace);
+            }
+
             // Generate nomor pembayaran
             $numberGenerator = app('payment.number.generator');
             $number = $numberGenerator->generate();
-
-            // Handle receipt file jika ada
-            $receiptPath = null;
-            if (isset($data['receipt_file']) && $data['receipt_file']) {
-                $fileService = app(\App\Modules\File\Services\FileService::class);
-                $file = $fileService->upload(
-                    $data['receipt_file'],
-                    $order->tenant_id,
-                    'payment_receipts',
-                    $order->id,
-                    $recordedBy
-                );
-                $receiptPath = $file->id;
-            }
 
             // Create payment
             $payment = Payment::create([
@@ -48,7 +44,6 @@ class PaymentService
                 'paid_at' => $data['paid_at'] ?? now(),
                 'recorded_by' => $recordedBy,
                 'notes' => $data['notes'] ?? null,
-                'receipt_path' => $receiptPath,
             ]);
 
             // Update order paid_amount
@@ -73,7 +68,6 @@ class PaymentService
 
         $netPaid = $paidAmount - $refundedAmount;
 
-        // Determine payment status
         $totalPrice = (float) $order->total_price;
         if ($netPaid <= 0) {
             $paymentStatus = 'unpaid';
@@ -96,10 +90,7 @@ class PaymentService
     {
         return DB::transaction(function () use ($payment, $data) {
             $payment->update(collect($data)->except('receipt_file')->toArray());
-
-            // Recalculate order
             $this->recalculateOrderPayment($payment->order);
-
             return $payment->fresh();
         });
     }

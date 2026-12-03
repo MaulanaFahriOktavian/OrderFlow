@@ -71,9 +71,7 @@ export function TrackingLink({ orderId }: TrackingLinkProps) {
       {!trackingInfo ? (
         <div className="text-center py-6 border border-dashed border-slate-200 rounded-lg">
           <LinkIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500 mb-3">
-            Buat link tracking untuk pelanggan
-          </p>
+          <p className="text-sm text-slate-500 mb-3">Buat link tracking untuk pelanggan</p>
           <Button size="sm" onClick={() => setGenerateOpen(true)}>
             <LinkIcon className="w-4 h-4" />
             Buat Link Tracking
@@ -170,8 +168,7 @@ export function TrackingLink({ orderId }: TrackingLinkProps) {
           />
 
           <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded">
-            <strong>Catatan:</strong> Link akan kedaluwarsa otomatis setelah 30 hari. Anda bisa
-            regenerate link kapan saja.
+            <strong>Catatan:</strong> Link akan kedaluwarsa otomatis setelah 30 hari.
           </div>
 
           <div className="flex justify-end gap-2">

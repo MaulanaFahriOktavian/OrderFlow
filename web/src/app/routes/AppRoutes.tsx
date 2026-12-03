@@ -9,6 +9,9 @@ import { OrderListPage } from '@features/orders/pages/OrderListPage';
 import { CreateOrderPage } from '@features/orders/pages/CreateOrderPage';
 import { OrderDetailPage } from '@features/orders/pages/OrderDetailPage';
 import { ProductionQueuePage } from '@features/production/pages/ProductionQueuePage';
+import { ReportsHubPage } from '@features/reports/pages/ReportsHubPage';
+import { WorkspaceSettingsPage } from '@features/settings/pages/WorkspaceSettingsPage';
+import { MembersSettingsPage } from '@features/settings/pages/MembersSettingsPage';
 import { TrackingPage } from '@features/tracking/pages/TrackingPage';
 import { AppLayout } from '@shared/components/layout/AppLayout';
 import { AuthLayout } from '@shared/components/layout/AuthLayout';
@@ -18,7 +21,7 @@ export function AppRoutes() {
   return (
     <>
       <Routes>
-        {/* Public tracking page — TIDAK butuh auth */}
+        {/* Public tracking */}
         <Route path="/track/:token" element={<TrackingPage />} />
 
         {/* Guest routes */}
@@ -44,6 +47,13 @@ export function AppRoutes() {
 
             {/* Production */}
             <Route path="/production" element={<ProductionQueuePage />} />
+
+            {/* Reports */}
+            <Route path="/reports" element={<ReportsHubPage />} />
+
+            {/* Settings */}
+            <Route path="/settings" element={<WorkspaceSettingsPage />} />
+            <Route path="/settings/members" element={<MembersSettingsPage />} />
           </Route>
         </Route>
 
